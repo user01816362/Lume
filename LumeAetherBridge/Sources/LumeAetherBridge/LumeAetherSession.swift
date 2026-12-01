@@ -48,6 +48,7 @@ public final class LumeAetherSession {
     private var isMediaChangePending = false
 
     public init() throws {
+        LumeAetherBridge.hasCreatedSession = true
         engine = try AetherEngine()
         #if os(iOS) || os(tvOS)
             engine.ownsVideoNowPlayingSession = false
@@ -397,7 +398,9 @@ public final class LumeAetherSession {
                         id: cue.id,
                         image: bitmap.cgImage,
                         position: bitmap.position,
-                        canvasSize: bitmap.canvasSize
+                        canvasSize: bitmap.canvasSize,
+                        recognizedText: bitmap.recognizedText?.text,
+                        recognizedTextConfidence: bitmap.recognizedText?.lines.map(\.confidence).min()
                     ))
                 } else if let text = cue.text, !text.isEmpty {
                     lines.append(text)
@@ -490,7 +493,17 @@ public final class LumeAetherSession {
             sharedOutputRole: request.isSecondaryOutput ? .secondary : .primary
         )
         options.httpHeaders = request.httpHeaders
+        options.preferredSubtitleLanguages = request.preferredSubtitleLanguages
         options.maxConcurrentSourceRequests = request.maxConcurrentSourceRequests
+        options.liveStartupGraceSeconds = request.liveStartupGraceSeconds
+        options.sessionCacheByteBudget = request.sessionCacheByteBudget
+        options.upscalesFullHDVideo = request.upscalesFullHDVideo
+        options.untaggedVideoColor = switch request.untaggedVideoColor {
+        case "hdr10": .hdr10
+        case "hlg": .hlg
+        default: .standard
+        }
+        options.recognizesBitmapSubtitleText = request.recognizesBitmapSubtitleText
         // `matchContentEnabled` stays the engine default: it mirrors the
         // system's own Match Content flag, which the engine reads live. What
         // decides whether the TV switches is who owns the criteria.

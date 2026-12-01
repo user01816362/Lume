@@ -120,6 +120,11 @@
         /// waits for the engine to list the stream's tracks, which can come
         /// after `load` returns.
         var hasPendingCarriedSubtitle = false
+        /// The language preferences read for the current load.
+        private(set) var languageOptions = PlayerLanguageOptions(preferredAudioLanguages: [])
+        /// This load's forced-subtitle check is still to run; see
+        /// `AetherEngineCoordinator+ForcedSubtitles`.
+        var awaitsForcedSubtitleCheck = false
         /// The sidecar subtitle file loaded from the OpenSubtitles search. A
         /// load forgets runtime tracks, so it is listed again after each one.
         private var externalSubtitle: ExternalSubtitle?
@@ -203,6 +208,7 @@
                 streamFailed(.unsupported)
                 return
             }
+            languageOptions = PlayerLanguageOptions.load()
             let plan = AetherLoadPlan.make(options: .load(), context: loadContext(for: media))
             applyAudioLevel()
             let waitsForStandardLiveJoin = plan.isLive && plan.liveJoinProfile == .standard
@@ -218,17 +224,8 @@
                 do {
                     try await session.load(request)
                     guard generation == self.loadGeneration else { return }
-                    self.restoreExternalSubtitle(on: session)
-                    if self.playbackRate != 1 {
-                        session.setRate(self.playbackRate)
-                    }
-                    if !self.isEmbedded {
-                        if let pictureInPicture = self.pictureInPicture {
-                            pictureInPicture.refresh()
-                        } else {
-                            self.pictureInPicture = self.makePictureInPicture(for: session)
-                        }
-                    }
+                    self.attachLoadedSession(session)
+                    self.awaitsForcedSubtitleCheck = true
                     self.publishMedia()
                 } catch is CancellationError {
                     // A newer load or a teardown superseded this one.
@@ -237,6 +234,20 @@
                     guard generation == self.loadGeneration else { return }
                     self.engineFailed(error as? LumeAetherFailure)
                 }
+            }
+        }
+
+        /// Post-load wiring: subtitle restore, rate and Picture in Picture.
+        private func attachLoadedSession(_ session: LumeAetherSession) {
+            restoreExternalSubtitle(on: session)
+            if playbackRate != 1 {
+                session.setRate(playbackRate)
+            }
+            guard !isEmbedded else { return }
+            if let pictureInPicture {
+                pictureInPicture.refresh()
+            } else {
+                pictureInPicture = makePictureInPicture(for: session)
             }
         }
 
@@ -289,6 +300,7 @@
             hasStartedPlayback = false
             subtitleCues.clear()
             externalSubtitleTrackID = nil
+            awaitsForcedSubtitleCheck = false
         }
 
         // MARK: Transport
@@ -331,6 +343,7 @@
             let index = id.flatMap(Int.init)
             isExternalSubtitleSelected = index != nil && index == externalSubtitleTrackID
             hasPendingCarriedSubtitle = false
+            awaitsForcedSubtitleCheck = false
             trackCarry.subtitle = carriedSubtitle(forTrackID: index)
             session?.selectSubtitleTrack(id: index)
             if index == nil {
@@ -370,7 +383,14 @@
             }
             session.onSubtitleImages = { [weak self] images in
                 self?.subtitleCues.updateBitmaps(images.map {
-                    SubtitleBitmap(id: $0.id, image: $0.image, position: $0.position, canvasSize: $0.canvasSize)
+                    SubtitleBitmap(
+                        id: $0.id,
+                        image: $0.image,
+                        position: $0.position,
+                        canvasSize: $0.canvasSize,
+                        recognizedText: $0.recognizedText,
+                        recognizedTextConfidence: $0.recognizedTextConfidence
+                    )
                 })
             }
             self.session = session
@@ -382,9 +402,10 @@
                 isLive: media.isLive,
                 isHLSSource: AetherLoadContext.isHLS(media.url),
                 httpHeaders: media.httpHeaders,
-                preferredAudioLanguages: trackCarry.audioLanguages(
-                    over: PlayerLanguageOptions.load().preferredAudioLanguages
-                ),
+                preferredAudioLanguages: trackCarry.audioLanguages(over: languageOptions.preferredAudioLanguages),
+                preferredSubtitleLanguages: trackCarry.subtitle == nil
+                    ? SubtitleAutoSelect.preferredLanguages(for: languageOptions, isEmbedded: isEmbedded, isLive: media.isLive)
+                    : [],
                 isEmbedded: isEmbedded
             )
         }
@@ -441,6 +462,7 @@
         func publishMedia() {
             guard let session else { return }
             applyCarriedSubtitle(on: session)
+            applyForcedSubtitle(on: session)
             let audio = session.audioTracks
             reportAudioCodecs(audio)
             preferAudioChannels(of: audio.first { $0.id == session.activeAudioTrackID } ?? audio.first)
@@ -535,40 +557,6 @@
             guard let session else { return }
             restoreExternalSubtitle(on: session)
             publishMedia()
-        }
-    }
-
-    // MARK: - Load request
-
-    extension LumeAetherLoadRequest {
-        /// The bridge's request for `plan`. A VOD resume starts at the saved
-        /// position; live always joins at the edge.
-        init(plan: AetherLoadPlan, media: PlayableMedia, audioStreamIndex: Int?) {
-            self.init(
-                url: media.url,
-                startPosition: !media.isLive && media.startTime > 1 ? media.startTime : nil,
-                audioStreamIndex: audioStreamIndex.flatMap { Int32(exactly: $0) },
-                httpHeaders: plan.httpHeaders,
-                isLive: plan.isLive,
-                preferredAudioLanguages: audioStreamIndex == nil ? plan.preferredAudioLanguages : [],
-                preferredDecodePath: plan.preferredDecodePath.rawValue,
-                escalatesToSoftwarePath: plan.escalatesToSoftwarePath,
-                deinterlaceMode: plan.deinterlaceMode.rawValue,
-                deinterlaceFieldRate: plan.deinterlaceFieldRate.rawValue,
-                usesFastZapLiveJoin: plan.liveJoinProfile == .fastZap,
-                forwardBufferSegments: plan.forwardBufferSegments,
-                probesize: plan.probesize,
-                maxAnalyzeDuration: plan.maxAnalyzeDuration,
-                nativeRemoteHLS: plan.nativeRemoteHLS,
-                audioBridgeMode: plan.audioBridgeMode.rawValue,
-                dolbyVisionHandling: plan.dolbyVisionHandling.rawValue,
-                upscalesLowResolutionVideo: plan.upscalesLowResolutionVideo,
-                audioDelaySeconds: plan.audioDelaySeconds,
-                prepareNativeSubtitles: plan.prepareNativeSubtitles,
-                maxConcurrentSourceRequests: plan.maxConcurrentSourceRequests,
-                writesDisplayCriteria: plan.writesDisplayCriteria,
-                isSecondaryOutput: plan.sharedOutputRole == .secondary
-            )
         }
     }
 

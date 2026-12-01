@@ -24,6 +24,29 @@ nonisolated enum WhatsNewCatalog {
 
     private static let releases3: [WhatsNewRelease] = [
         WhatsNewRelease(
+            version: AppVersion(3, 5),
+            highlights: [
+                WhatsNewItem(
+                    id: "3.5.tab-order",
+                    symbol: "arrow.up.arrow.down",
+                    title: text("whatsNew.3_5.tabOrder.title", "Arrange Your Tabs"),
+                    summary: text(
+                        "whatsNew.3_5.tabOrder.summary",
+                        "Put the tabs in the order you like and hide the ones you don’t use, Home included. Find it in Settings › Library."
+                    )
+                ),
+                WhatsNewItem(
+                    id: "3.5.subtitle-languages",
+                    symbol: "captions.bubble",
+                    title: text("whatsNew.3_5.subtitleLanguages.title", "Subtitles in Your Language"),
+                    summary: text(
+                        "whatsNew.3_5.subtitleLanguages.summary",
+                        "Lume can turn on subtitles in the languages you choose when a stream has them. Find it in Settings › Player."
+                    )
+                )
+            ]
+        ),
+        WhatsNewRelease(
             version: AppVersion(3, 4),
             highlights: [
                 WhatsNewItem(
@@ -33,6 +56,15 @@ nonisolated enum WhatsNewCatalog {
                     summary: text(
                         "whatsNew.3_4.backgroundSync.summary",
                         "Playlists now sync while you keep browsing. New titles show up as they arrive."
+                    )
+                ),
+                WhatsNewItem(
+                    id: "3.4.stream-details",
+                    symbol: "info.circle",
+                    title: text("whatsNew.3_4.streamDetails.title", "Stream Details at a Glance"),
+                    summary: text(
+                        "whatsNew.3_4.streamDetails.summary",
+                        "The player now shows the picture size, HDR format, audio and bitrate of what you’re watching."
                     )
                 )
             ]
