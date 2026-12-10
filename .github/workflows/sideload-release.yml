@@ -67,7 +67,7 @@ jobs:
       commit: ${{ steps.source.outputs.commit }}
     steps:
       - name: Checkout release source
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           repository: ${{ env.SOURCE_REPOSITORY }}
           ref: ${{ env.RELEASE_TAG }}
@@ -109,7 +109,7 @@ jobs:
 
       - name: Create draft fork release
         if: steps.release.outputs.created == 'true'
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           repository: ${{ github.repository }}
           tag_name: ${{ env.RELEASE_TAG }}
@@ -159,7 +159,7 @@ jobs:
       # actions/checkout refuses any `path` outside $GITHUB_WORKSPACE. All four
       # therefore live one level down inside it.
       - name: Checkout Lume
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           repository: ${{ env.SOURCE_REPOSITORY }}
           ref: ${{ env.RELEASE_TAG }}
@@ -175,21 +175,21 @@ jobs:
       # so a fresh clone never has it) the engine's Package.swift falls back to a
       # checksum-pinned FFmpeg.xcframework downloaded from a GitHub release.
       - name: Checkout LumeEngine
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           repository: bilipp/LumeEngine
           ref: ${{ env.ENGINE_REF }}
           path: LumeEngine
 
       - name: Checkout LumeRecorder
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           repository: bilipp/LumeRecorder
           ref: ${{ env.RECORDER_REF }}
           path: LumeRecorder
 
       - name: Checkout LumeCloud
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           repository: bilipp/LumeCloud
           ref: ${{ env.CLOUD_REF }}
@@ -282,7 +282,7 @@ jobs:
 
       # ── Attach to release ────────────────────────────────────────────────────
       - name: Upload to release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           repository: ${{ github.repository }}
           tag_name: ${{ env.RELEASE_TAG }}
@@ -296,7 +296,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Publish fork release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           repository: ${{ github.repository }}
           tag_name: ${{ env.RELEASE_TAG }}
