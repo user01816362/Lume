@@ -3,15 +3,19 @@ name: Sideload Release
 on:
   release:
     types: [published]
-  # Manual re-run against an existing release tag — e.g. when a runner-side
-  # build issue (missing Metal toolchain, transient SPM checkout) failed the
-  # original release-triggered run. Builds the tagged code and attaches the
-  # sideload assets to that release without re-cutting or moving the tag.
+  # Manual re-run against a release tag — e.g. when a runner-side build issue
+  # failed the original release-triggered run. Forks default to the parent repo
+  # for source because upstream release tags are not automatically copied to a
+  # fork. Assets are attached to a release in the repo where this workflow runs.
   workflow_dispatch:
     inputs:
       tag:
         description: Existing release tag to (re)build sideload assets for (e.g. v1.2.0)
         required: true
+      source_repository:
+        description: Repository containing the release tag and source code
+        required: false
+        default: bilipp/Lume
       engine_ref:
         description: LumeEngine ref to build against (defaults to the pinned version)
         required: false
@@ -33,6 +37,7 @@ permissions:
 # event this is the published tag; on manual dispatch it's the input.
 env:
   RELEASE_TAG: ${{ github.event.inputs.tag || github.event.release.tag_name }}
+  SOURCE_REPOSITORY: ${{ github.event.inputs.source_repository || github.repository }}
   # LumeEngine (the beta 4th playback engine) is referenced by the project as a
   # *local* SPM package at ../LumeEngine, so the sibling repo has to exist on the
   # runner or `xcodebuild archive` dies at "Could not resolve package
@@ -50,7 +55,68 @@ env:
   CLOUD_REF: ${{ github.event.inputs.cloud_ref || 'main' }}
 
 jobs:
+  # A fork's manual dispatch may build an upstream tag that has no release in
+  # the fork yet. Create one draft before the matrix starts so all three
+  # platform jobs upload to the same release instead of racing to create it.
+  prepare-fork-release:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.source_repository != github.repository }}
+    runs-on: ubuntu-latest
+    outputs:
+      created: ${{ steps.release.outputs.created }}
+      draft: ${{ steps.release.outputs.draft }}
+      commit: ${{ steps.source.outputs.commit }}
+    steps:
+      - name: Checkout release source
+        uses: actions/checkout@v5
+        with:
+          repository: ${{ env.SOURCE_REPOSITORY }}
+          ref: ${{ env.RELEASE_TAG }}
+          path: source
+
+      - name: Record release commit
+        id: source
+        run: echo "commit=$(git -C source rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Check fork release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          encoded_tag=$(jq -rn --arg tag "$RELEASE_TAG" '$tag | @uri')
+          status=$(curl -sS -o "$RUNNER_TEMP/release.json" -w '%{http_code}' \
+            -H 'Accept: application/vnd.github+json' \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/releases/tags/$encoded_tag")
+
+          case "$status" in
+            200)
+              echo "created=false" >> "$GITHUB_OUTPUT"
+              echo "draft=$(jq -r '.draft' "$RUNNER_TEMP/release.json")" >> "$GITHUB_OUTPUT"
+              ;;
+            404)
+              echo "created=true" >> "$GITHUB_OUTPUT"
+              echo "draft=true" >> "$GITHUB_OUTPUT"
+              ;;
+            *)
+              echo "Release lookup failed with HTTP $status" >&2
+              exit 1
+              ;;
+          esac
+
+      - name: Create draft fork release
+        if: steps.release.outputs.created == 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          repository: ${{ github.repository }}
+          tag_name: ${{ env.RELEASE_TAG }}
+          target_commitish: ${{ steps.source.outputs.commit }}
+          name: Lume ${{ env.RELEASE_TAG }}
+          draft: true
+
   build:
+    needs: prepare-fork-release
+    if: ${{ always() && needs.prepare-fork-release.result != 'failure' && needs.prepare-fork-release.result != 'cancelled' }}
     name: Build ${{ matrix.platform }} Sideload
     # Must build with the same Xcode major as the App Store archives
     # (ship-release, local Xcode 27): the linked SDK decides SDK-gated behaviour
@@ -92,8 +158,15 @@ jobs:
       - name: Checkout Lume
         uses: actions/checkout@v5
         with:
+          repository: ${{ env.SOURCE_REPOSITORY }}
           ref: ${{ env.RELEASE_TAG }}
           path: Lume
+
+      # The run may be dispatching from a fork that does not yet have the
+      # upstream release tag. The release upload uses this SHA when it creates
+      # the fork's matching tag, so the release still points at the built code.
+      - name: Record release commit
+        run: echo "RELEASE_COMMIT=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
 
       # No FFmpeg build needed: with BinaryDependencies/ absent (it's gitignored,
       # so a fresh clone never has it) the engine's Package.swift falls back to a
@@ -208,5 +281,20 @@ jobs:
       - name: Upload to release
         uses: softprops/action-gh-release@v2
         with:
+          repository: ${{ github.repository }}
           tag_name: ${{ env.RELEASE_TAG }}
+          target_commitish: ${{ env.RELEASE_COMMIT }}
+          draft: ${{ needs.prepare-fork-release.outputs.draft == 'true' }}
           files: ${{ runner.temp }}/Lume-${{ env.RELEASE_TAG }}-${{ matrix.platform }}-Sideload.${{ matrix.format }}
+
+  publish-fork-release:
+    needs: [prepare-fork-release, build]
+    if: ${{ needs.prepare-fork-release.outputs.created == 'true' && needs.build.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publish fork release
+        uses: softprops/action-gh-release@v2
+        with:
+          repository: ${{ github.repository }}
+          tag_name: ${{ env.RELEASE_TAG }}
+          draft: false
