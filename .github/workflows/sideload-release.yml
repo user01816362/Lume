@@ -83,20 +83,23 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
-          encoded_tag=$(jq -rn --arg tag "$RELEASE_TAG" '$tag | @uri')
           status=$(curl -sS -o "$RUNNER_TEMP/release.json" -w '%{http_code}' \
             -H 'Accept: application/vnd.github+json' \
             -H "Authorization: Bearer $GH_TOKEN" \
-            "https://api.github.com/repos/$GITHUB_REPOSITORY/releases/tags/$encoded_tag")
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/releases?per_page=100")
 
           case "$status" in
             200)
-              echo "created=false" >> "$GITHUB_OUTPUT"
-              echo "draft=$(jq -r '.draft' "$RUNNER_TEMP/release.json")" >> "$GITHUB_OUTPUT"
-              ;;
-            404)
-              echo "created=true" >> "$GITHUB_OUTPUT"
-              echo "draft=true" >> "$GITHUB_OUTPUT"
+              draft=$(jq -r --arg tag "$RELEASE_TAG" \
+                '[.[] | select(.tag_name == $tag)][0].draft // empty' \
+                "$RUNNER_TEMP/release.json")
+              if [[ -n "$draft" ]]; then
+                echo "created=false" >> "$GITHUB_OUTPUT"
+                echo "draft=$draft" >> "$GITHUB_OUTPUT"
+              else
+                echo "created=true" >> "$GITHUB_OUTPUT"
+                echo "draft=true" >> "$GITHUB_OUTPUT"
+              fi
               ;;
             *)
               echo "Release lookup failed with HTTP $status" >&2
