@@ -123,7 +123,7 @@ jobs:
   # A dispatch may build a release tag that has no release in this repo yet.
   # Create one draft before the matrix starts so all three platform jobs upload
   # to the same release instead of racing to create it.
-  prepare-fork-release:
+  prepare-release:
     needs: resolve-release
     runs-on: ubuntu-latest
     env:
@@ -145,7 +145,7 @@ jobs:
         id: source
         run: echo "commit=$(git -C source rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
-      - name: Check fork release
+      - name: Check release
         id: release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -175,7 +175,7 @@ jobs:
               ;;
           esac
 
-      - name: Create draft fork release
+      - name: Create draft release
         if: steps.release.outputs.created == 'true'
         uses: softprops/action-gh-release@v3
         with:
@@ -186,8 +186,8 @@ jobs:
           draft: true
 
   build:
-    needs: [resolve-release, prepare-fork-release]
-    if: ${{ always() && needs.resolve-release.result == 'success' && needs.prepare-fork-release.result != 'failure' && needs.prepare-fork-release.result != 'cancelled' }}
+    needs: [resolve-release, prepare-release]
+    if: ${{ always() && needs.resolve-release.result == 'success' && needs.prepare-release.result != 'failure' && needs.prepare-release.result != 'cancelled' }}
     name: Build ${{ matrix.platform }} Sideload
     # Must build with the same Xcode major as the App Store archives
     # (ship-release, local Xcode 27): the linked SDK decides SDK-gated behaviour
@@ -357,17 +357,17 @@ jobs:
           repository: ${{ github.repository }}
           tag_name: ${{ env.RELEASE_TAG }}
           target_commitish: ${{ env.RELEASE_COMMIT }}
-          draft: ${{ needs.prepare-fork-release.outputs.draft == 'true' }}
+          draft: ${{ needs.prepare-release.outputs.draft == 'true' }}
           files: ${{ runner.temp }}/Lume-${{ env.RELEASE_TAG }}-${{ matrix.platform }}-Sideload.${{ matrix.format }}
 
-  publish-fork-release:
-    needs: [resolve-release, prepare-fork-release, build]
-    if: ${{ needs.resolve-release.result == 'success' && needs.prepare-fork-release.outputs.created == 'true' && needs.build.result == 'success' }}
+  publish-release:
+    needs: [resolve-release, prepare-release, build]
+    if: ${{ needs.resolve-release.result == 'success' && needs.prepare-release.outputs.created == 'true' && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     env:
       RELEASE_TAG: ${{ needs.resolve-release.outputs.tag }}
     steps:
-      - name: Publish fork release
+      - name: Publish release
         uses: softprops/action-gh-release@v3
         with:
           repository: ${{ github.repository }}
