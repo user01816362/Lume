@@ -61,6 +61,7 @@ struct LumeApp: App {
             backendChoice: Self.backendChoiceOffer
         )
         _cloudSync = State(initialValue: coordinator)
+        AutoSync.profileMirror = { [weak coordinator] in coordinator?.mirrorContainer }
         _backendChoiceWatcher = State(initialValue: SyncedBackendChoiceWatcher(
             coordinator: coordinator,
             container: cloud,
@@ -394,20 +395,17 @@ struct LumeApp: App {
                     // calls that can take a stalled minute apiece, and everything
                     // after them waits. Sports is the one launch step whose delay
                     // is visible as an empty Home row, and none of this blocks —
-                    // `configure` warms the store from disk and the two triggers
-                    // hand off to their own utility Tasks.
+                    // `configure` only warms the store from disk. No request is
+                    // sent here: the sports surfaces ask when they appear, and
+                    // `HomeView.warmSports` fills a Home row with no fixtures yet.
                     SportsFollowService.shared.configure(container: cloudSync.mirrorContainer, profileManager: profileManager)
-                    SportsSyncService.shared.configure(followSource: SportsFollowService.shared)
+                    SportsSyncService.shared.configure(
+                        followSource: SportsFollowService.shared,
+                        isEntitled: { SportsEntitlement.allowsRequests }
+                    )
                     RecordingServerConfigService.shared.configure(container: cloudSync.mirrorContainer)
                     cloudSync.addMirrorConsumer(SportsFollowService.shared)
                     cloudSync.addMirrorConsumer(RecordingServerConfigService.shared)
-                    // Re-fetches every followed league whose snapshot is missing
-                    // or stale, so the Home rail has current data on first render
-                    // even after the system purged Caches/. Hits ESPN, not the
-                    // provider host, so it never competes with a playlist sync for
-                    // the account's one connection. `HomeView.warmSports` asks
-                    // again whenever the entitlement or the followed set changes.
-                    SportsSyncService.shared.refreshIfStale()
 
                     // Restore a previously connected Trakt session (refreshing
                     // the token if stale) so watched-sync and the watchlist work
@@ -428,6 +426,7 @@ struct LumeApp: App {
                     // network) so the in-player subtitle search can download
                     // without sending the viewer to Settings first.
                     OpenSubtitlesService.shared.restore()
+                    BazarrService.shared.restore()
 
                     // Lamps a crash left in Hue stream colours. Never under tests
                     // or previews, which must not reach a real bridge.

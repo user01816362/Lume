@@ -54,13 +54,15 @@ extension Playlist {
         Binding(
             get: { !self.hiddenTabs.contains(tab) },
             set: { shows in
-                var hidden = self.hiddenTabs
-                if shows {
-                    hidden.remove(tab)
-                } else {
-                    hidden.insert(tab)
+                self.noteSkippedKindsChange {
+                    var hidden = self.hiddenTabs
+                    if shows {
+                        hidden.remove(tab)
+                    } else {
+                        hidden.insert(tab)
+                    }
+                    self.hiddenTabs = hidden
                 }
-                self.hiddenTabs = hidden
                 try? context.save()
                 Task { @MainActor in cloudSync?.reconcile() }
             }
@@ -120,9 +122,24 @@ extension Playlist {
         if !tabs.isEmpty, combinedPriority == nil {
             combinedPriority = (playlists.compactMap(\.combinedPriority).max() ?? -1) + 1
         }
-        combinedTabs = tabs
+        noteSkippedKindsChange { combinedTabs = tabs }
         try? context.save()
         Task { @MainActor in cloudSync?.reconcile() }
+    }
+}
+
+extension Playlist {
+    /// Applies a change to this playlist's tabs, noting the kinds it shows
+    /// again that the sync skipped.
+    private func noteSkippedKindsChange(_ change: () -> Void) {
+        let before = SyncSkipResolver.skippedKinds(hiddenTabsRaw: hiddenTabsRaw, combinedTypesRaw: combinedTypesRaw)
+        change()
+        let after = SyncSkipResolver.skippedKinds(hiddenTabsRaw: hiddenTabsRaw, combinedTypesRaw: combinedTypesRaw)
+        ShownContentNotice.shared.noteHideChange(
+            playlistID: id,
+            before: SyncSkipSet(kinds: before),
+            after: SyncSkipSet(kinds: after)
+        )
     }
 }
 
@@ -182,12 +199,7 @@ extension PlaylistTab {
                 }
 
                 Section {
-                    Toggle(isOn: $groupDuplicateTitles) {
-                        HStack(spacing: 6) {
-                            Text("Group Duplicate Titles")
-                            BetaBadge()
-                        }
-                    }
+                    Toggle("Group Duplicate Titles", isOn: $groupDuplicateTitles)
                 } footer: {
                     Text("Show a movie or series once when it's in several qualities, languages or playlists, and pick the version when you play it.")
                 }
@@ -245,6 +257,8 @@ extension PlaylistTab {
                         .padding(.top, 6)
                 }
 
+                ShownContentSyncNote(playlist: activePlaylist)
+
                 VStack(alignment: .leading, spacing: 8) {
                     TVSettingsSectionLabel("Content")
                     Button {
@@ -270,7 +284,7 @@ extension PlaylistTab {
                 }
 
                 VStack(alignment: .leading, spacing: 8) {
-                    TVOptionToggleRow(title: "Group Duplicate Titles", isOn: $groupDuplicateTitles, showsBetaBadge: true)
+                    TVOptionToggleRow(title: "Group Duplicate Titles", isOn: $groupDuplicateTitles)
                     Text("Show a movie or series once when it's in several qualities, languages or playlists, and pick the version when you play it.")
                         .font(.system(size: 20))
                         .foregroundStyle(.secondary)
@@ -290,6 +304,18 @@ extension PlaylistTab {
             }
         }
 
+        /// A Library tab switch adds or removes a tab, and the rebuilt tab
+        /// bar remounts Settings: back to Library, focus on the switch.
+        func reopenAfterTabSwitch() {
+            guard let tab = router?.takeSettingsTabSwitch() else { return }
+            selectedCategory = .library
+            // Delayed: the tab bar takes focus as it settles, after this.
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(300))
+                tabSwitchFocus = tab
+            }
+        }
+
         /// One tab row: an on/off control, the tab name, and up / down controls
         /// that reorder the tabs. Mirrors `tvHomeSectionRow`.
         private func tvTabRow(
@@ -306,11 +332,14 @@ extension PlaylistTab {
                 onMove: { moveTab(in: rows, at: index, by: $0) },
                 leading: {
                     Button {
-                        state.toggle?()
+                        guard let toggle = state.toggle else { return }
+                        router?.noteSettingsTabSwitch(tab)
+                        toggle()
                     } label: {
                         Image(systemName: state.isOn ? "checkmark.circle.fill" : "circle")
                     }
                     .buttonStyle(TVContentIconButtonStyle())
+                    .focused($tabSwitchFocus, equals: tab)
                     .disabled(state.toggle == nil)
                     .accessibilityLabel(state.isOn ? "Hide \(name)" : "Show \(name)")
                     .accessibilityValue(state.isOn ? Text("On") : Text("Off"))

@@ -151,7 +151,6 @@ private extension [Playlist] {
         private var combinedLabel: some View {
             HStack(spacing: 6) {
                 Text("Combined View")
-                BetaBadge()
                 if !premium.isPremium {
                     PremiumBadge()
                 }
@@ -171,7 +170,14 @@ private extension [Playlist] {
             } header: {
                 Text("Automatic Sync")
             } footer: {
-                Text("Playlists refresh automatically in the background at this interval. Disable a specific playlist's sync in its details. The TV guide refreshes on its own schedule.")
+                VStack(alignment: .leading, spacing: 4) {
+                    if syncFrequency.wrappedValue == .manual {
+                        Text("Playlists update only when you tap Sync Now.")
+                        Text("The TV guide refreshes on its own schedule.")
+                    } else {
+                        Text("Playlists refresh automatically in the background at this interval. Disable a specific playlist's sync in its details. The TV guide refreshes on its own schedule.")
+                    }
+                }
             }
         }
 
@@ -227,7 +233,6 @@ private extension [Playlist] {
                 } label: {
                     HStack(spacing: 16) {
                         Text("Combined View")
-                        BetaBadge()
                         if !premium.isPremium {
                             PremiumBadge()
                         }

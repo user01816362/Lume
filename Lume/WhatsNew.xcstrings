@@ -17170,6 +17170,96 @@
         }
       }
     },
+    "whatsNew.3_6.bazarr.note" : {
+      "comment" : "What’s New 3.6 note.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إذا كنت تشغّل Bazarr، يمكن لـ Lume الآن تحميل الترجمات منه إلى جانب OpenSubtitles. تجد ذلك في الإعدادات › المشغّل."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn du Bazarr betreibst, kann Lume jetzt Untertitel daraus laden, neben OpenSubtitles. Zu finden unter Einstellungen › Player."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "If you run Bazarr, Lume can now load subtitles from it, next to OpenSubtitles. Find it in Settings › Player."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si usas Bazarr, ahora Lume puede cargar subtítulos desde él, junto a OpenSubtitles. Está en Ajustes › Reproductor."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si vous utilisez Bazarr, Lume peut désormais charger ses sous-titres, en plus d’OpenSubtitles. Rendez-vous dans Réglages › Lecteur."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se usi Bazarr, ora Lume può caricare i sottotitoli da lì, oltre che da OpenSubtitles. Trovi tutto in Impostazioni › Lettore."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bazarrを運用していれば、OpenSubtitlesに加えてBazarrからも字幕を読み込めるようになりました。設定 › プレーヤーから設定できます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bazarr를 사용한다면 이제 OpenSubtitles와 함께 Bazarr에서도 자막을 불러올 수 있습니다. 설정 › 플레이어에서 찾아보세요."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Draai je Bazarr, dan kan Lume er nu ondertitels uit laden, naast OpenSubtitles. Je vindt het in Instellingen › Speler."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jeśli korzystasz z Bazarr, Lume może teraz wczytywać z niego napisy, obok OpenSubtitles. Znajdziesz to w Ustawienia › Odtwarzacz."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se usa o Bazarr, o Lume já pode carregar legendas a partir dele, além do OpenSubtitles. Encontra isto em Ajustes › Player."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Если у вас есть Bazarr, Lume теперь может загружать субтитры из него, наряду с OpenSubtitles. Ищите в разделе «Настройки» › «Плеер»."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bazarr kullanıyorsanız Lume artık OpenSubtitles’ın yanı sıra Bazarr’dan da altyazı yükleyebilir. Ayarlar › Oynatıcı’da bulabilirsiniz."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "如果你在使用 Bazarr，Lume 现在可以从中载入字幕，与 OpenSubtitles 并列。可在“设置 › 播放器”中找到。"
+          }
+        }
+      }
+    },
     "whatsNew.3_6.customUserAgent.note" : {
       "comment" : "What’s New 3.6 note.",
       "extractionState" : "manual",
@@ -17256,6 +17346,96 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "如果你的服务商只支持特定播放器，现在可以设置 Lume 连接时使用的 User-Agent。前往播放列表的设置即可找到。"
+          }
+        }
+      }
+    },
+    "whatsNew.3_6.fasterSync.note" : {
+      "comment" : "What’s New 3.6 note.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تتم مزامنة قوائم التشغيل الآن بشكل أسرع: يتخطى Lume الفئات وعلامات التبويب التي أخفيتها، ويمكنك المزامنة كل ساعتين أو عند الطلب فقط."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Playlists synchronisieren jetzt schneller: Lume überspringt die Kategorien und Tabs, die du ausgeblendet hast, und du kannst alle 2 Stunden oder nur auf Wunsch synchronisieren."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Playlists now sync faster: Lume skips the categories and tabs you’ve hidden, and you can sync every 2 hours or only when you ask."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las listas se sincronizan más rápido: Lume omite las categorías y pestañas que has ocultado, y puedes sincronizar cada 2 horas o solo cuando lo pidas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les playlists se synchronisent plus vite : Lume ignore les catégories et onglets que vous avez masqués, et vous pouvez synchroniser toutes les 2 heures ou seulement à la demande."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le playlist si sincronizzano più velocemente: Lume salta le categorie e le schede che hai nascosto, e puoi sincronizzare ogni 2 ore o solo quando lo chiedi."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "プレイリストの同期が速くなりました。非表示にしたカテゴリやタブはスキップされ、2時間ごと、または手動でのみ同期することもできます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "재생목록 동기화가 더 빨라졌습니다. Lume이 숨긴 카테고리와 탭을 건너뛰며, 2시간마다 또는 요청할 때만 동기화할 수 있습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Playlists synchroniseren nu sneller: Lume slaat de categorieën en tabbladen over die je hebt verborgen, en je kunt elke 2 uur of alleen op verzoek synchroniseren."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Playlisty synchronizują się teraz szybciej: Lume pomija ukryte przez Ciebie kategorie i karty, a synchronizować możesz co 2 godziny lub tylko na żądanie."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As playlists sincronizam mais depressa: o Lume ignora as categorias e separadores que ocultou, e pode sincronizar a cada 2 horas ou só quando pedir."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Плейлисты теперь синхронизируются быстрее: Lume пропускает скрытые вами категории и вкладки, а синхронизировать можно каждые 2 часа или только по запросу."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oynatma listeleri artık daha hızlı eşitleniyor: Lume gizlediğiniz kategorileri ve sekmeleri atlıyor; her 2 saatte bir ya da yalnızca istediğinizde eşitleyebilirsiniz."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "播放列表现在同步更快：Lume 会跳过你隐藏的分类和标签页，你还可以每 2 小时同步一次，或仅在需要时手动同步。"
           }
         }
       }
@@ -17796,6 +17976,96 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "竖屏空间更充裕"
+          }
+        }
+      }
+    },
+    "whatsNew.3_6.sportsHub.note" : {
+      "comment" : "What’s New 3.6 note.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أصبحت رياضة رمي السهام وكرة السلة في EuroLeague متاحتين الآن في مركز الرياضة."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Darts und Basketball aus der EuroLeague sind jetzt im Sport-Hub."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Darts and EuroLeague basketball are now in the Sports Hub."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los dardos y el baloncesto de la EuroLeague ya están en el Centro de deportes."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les fléchettes et le basket de l’EuroLeague arrivent dans l’Espace sports."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le freccette e il basket dell’EuroLeague sono ora nell’Hub Sport."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ダーツとバスケットボールのEuroLeagueがスポーツハブに加わりました。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다트와 EuroLeague 농구가 이제 스포츠 허브에 추가되었습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Darts en EuroLeague-basketbal staan nu in de Sporthub."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dart i koszykówka EuroLeague są już w Centrum sportu."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os dardos e o basquetebol da EuroLeague já estão na Central de Esportes."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Дартс и баскетбольная EuroLeague теперь в Спорт-хабе."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dart ve EuroLeague basketbolu artık Spor Merkezi’nde."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "飞镖和 EuroLeague 篮球现已加入体育中心。"
           }
         }
       }
