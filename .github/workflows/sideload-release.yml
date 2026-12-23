@@ -3,19 +3,21 @@ name: Sideload Release
 on:
   release:
     types: [published]
-  # Manual re-run against a release tag — e.g. when a runner-side build issue
-  # failed the original release-triggered run. Forks default to the parent repo
-  # for source because upstream release tags are not automatically copied to a
-  # fork. Assets are attached to a release in the repo where this workflow runs.
+  # Manual build of sideload assets for a release tag. Defaults to this repo
+  # (the fork) for source, so builds come from our own commits; pass
+  # source_repository: bilipp/Lume explicitly to build from upstream instead.
   workflow_dispatch:
     inputs:
       tag:
-        description: Existing release tag to (re)build sideload assets for (e.g. v1.2.0)
+        description: Release tag to build sideload assets for (e.g. v3.6.0 or 3.6.0)
         required: true
       source_repository:
-        description: Repository containing the release tag and source code
+        description: Repository containing the source code to build
         required: false
-        default: bilipp/Lume
+        default: user01816362/Lume
+      source_ref:
+        description: Optional branch/tag/SHA to build from (defaults to the tag if it exists, otherwise the source repo's default branch)
+        required: false
       engine_ref:
         description: LumeEngine ref to build against (defaults to the pinned version)
         required: false
@@ -33,10 +35,8 @@ on:
 permissions:
   contents: write
 
-# Resolved once and shared by every step (incl. checkout ref). On a release
-# event this is the published tag; on manual dispatch it's the input.
 env:
-  RELEASE_TAG: ${{ github.event.inputs.tag || github.event.release.tag_name }}
+  RAW_RELEASE_TAG: ${{ github.event.inputs.tag || github.event.release.tag_name }}
   SOURCE_REPOSITORY: ${{ github.event.inputs.source_repository || github.repository }}
   # LumeEngine (the beta 4th playback engine) is referenced by the project as a
   # *local* SPM package at ../LumeEngine, so the sibling repo has to exist on the
@@ -55,12 +55,80 @@ env:
   CLOUD_REF: ${{ github.event.inputs.cloud_ref || 'main' }}
 
 jobs:
-  # A fork's manual dispatch may build an upstream tag that has no release in
-  # the fork yet. Create one draft before the matrix starts so all three
-  # platform jobs upload to the same release instead of racing to create it.
-  prepare-fork-release:
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.source_repository != github.repository }}
+  # Resolve the requested tag to a real tag/ref in SOURCE_REPOSITORY before any
+  # checkout uses it. Accepts "3.6.0" and "v3.6.0" alike. If the tag does not
+  # exist in the source repo yet (e.g. a fork whose main already has the release
+  # commit), builds the source repo's default branch and tags the release from
+  # that commit.
+  resolve-release:
     runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.resolve.outputs.tag }}
+      ref: ${{ steps.resolve.outputs.ref }}
+    steps:
+      - name: Resolve release tag and source ref
+        id: resolve
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RAW_TAG: ${{ env.RAW_RELEASE_TAG }}
+          SOURCE_REPO: ${{ env.SOURCE_REPOSITORY }}
+          INPUT_REF: ${{ github.event.inputs.source_ref }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "$RAW_TAG" ]]; then
+            echo "::error::No release tag provided" >&2
+            exit 1
+          fi
+
+          tag_exists() {
+            gh api "repos/$1/git/ref/tags/$2" --silent >/dev/null 2>&1
+          }
+          ref_exists() {
+            gh api "repos/$1/commits/$2" --silent >/dev/null 2>&1
+          }
+
+          if [[ "$RAW_TAG" =~ ^[0-9] ]]; then
+            canonical="v$RAW_TAG"
+          else
+            canonical="$RAW_TAG"
+          fi
+
+          if tag_exists "$SOURCE_REPO" "$RAW_TAG"; then
+            tag="$RAW_TAG"
+          elif [[ "$canonical" != "$RAW_TAG" ]] && tag_exists "$SOURCE_REPO" "$canonical"; then
+            tag="$canonical"
+          else
+            tag="$canonical"
+          fi
+
+          if [[ -n "$INPUT_REF" ]]; then
+            ref="$INPUT_REF"
+          elif tag_exists "$SOURCE_REPO" "$tag"; then
+            ref="$tag"
+          else
+            ref=$(gh api "repos/$SOURCE_REPO" --jq .default_branch)
+            echo "::warning::Tag '$tag' not found in $SOURCE_REPO; building '$ref' and tagging the release from it"
+          fi
+
+          if ! ref_exists "$SOURCE_REPO" "$ref"; then
+            echo "::error::Ref '$ref' not found in $SOURCE_REPO" >&2
+            exit 1
+          fi
+
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+          echo "Resolved release tag '$tag' from $SOURCE_REPO@$ref"
+
+  # A dispatch may build a release tag that has no release in this repo yet.
+  # Create one draft before the matrix starts so all three platform jobs upload
+  # to the same release instead of racing to create it.
+  prepare-fork-release:
+    needs: resolve-release
+    runs-on: ubuntu-latest
+    env:
+      RELEASE_TAG: ${{ needs.resolve-release.outputs.tag }}
+      SOURCE_REF: ${{ needs.resolve-release.outputs.ref }}
     outputs:
       created: ${{ steps.release.outputs.created }}
       draft: ${{ steps.release.outputs.draft }}
@@ -70,7 +138,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: ${{ env.SOURCE_REPOSITORY }}
-          ref: ${{ env.RELEASE_TAG }}
+          ref: ${{ env.SOURCE_REF }}
           path: source
 
       - name: Record release commit
@@ -118,8 +186,8 @@ jobs:
           draft: true
 
   build:
-    needs: prepare-fork-release
-    if: ${{ always() && needs.prepare-fork-release.result != 'failure' && needs.prepare-fork-release.result != 'cancelled' }}
+    needs: [resolve-release, prepare-fork-release]
+    if: ${{ always() && needs.resolve-release.result == 'success' && needs.prepare-fork-release.result != 'failure' && needs.prepare-fork-release.result != 'cancelled' }}
     name: Build ${{ matrix.platform }} Sideload
     # Must build with the same Xcode major as the App Store archives
     # (ship-release, local Xcode 27): the linked SDK decides SDK-gated behaviour
@@ -129,6 +197,9 @@ jobs:
     # with a dyld MediaToolbox/AVFCore symbol mismatch.) iOS/tvOS build here
     # too, so all platforms share one image.
     runs-on: xcode-27
+    env:
+      RELEASE_TAG: ${{ needs.resolve-release.outputs.tag }}
+      SOURCE_REF: ${{ needs.resolve-release.outputs.ref }}
 
     strategy:
       fail-fast: false
@@ -162,12 +233,11 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: ${{ env.SOURCE_REPOSITORY }}
-          ref: ${{ env.RELEASE_TAG }}
+          ref: ${{ env.SOURCE_REF }}
           path: Lume
 
-      # The run may be dispatching from a fork that does not yet have the
-      # upstream release tag. The release upload uses this SHA when it creates
-      # the fork's matching tag, so the release still points at the built code.
+      # The release upload uses this SHA when it creates the release's tag, so
+      # the release points at the exact code that was built.
       - name: Record release commit
         run: echo "RELEASE_COMMIT=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
 
@@ -291,9 +361,11 @@ jobs:
           files: ${{ runner.temp }}/Lume-${{ env.RELEASE_TAG }}-${{ matrix.platform }}-Sideload.${{ matrix.format }}
 
   publish-fork-release:
-    needs: [prepare-fork-release, build]
-    if: ${{ needs.prepare-fork-release.outputs.created == 'true' && needs.build.result == 'success' }}
+    needs: [resolve-release, prepare-fork-release, build]
+    if: ${{ needs.resolve-release.result == 'success' && needs.prepare-fork-release.outputs.created == 'true' && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
+    env:
+      RELEASE_TAG: ${{ needs.resolve-release.outputs.tag }}
     steps:
       - name: Publish fork release
         uses: softprops/action-gh-release@v3
